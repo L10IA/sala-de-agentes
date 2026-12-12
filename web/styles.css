@@ -393,6 +393,10 @@ small { font-size: 12px; }
   .task-work { padding-bottom: 20px; }
 }
 /* Guided connections */
+#round-option { margin: 8px 0 0; padding: 8px; font-size: 13px; line-height: 1.45; }
+#round-option label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); font-weight: 600; }
+#round-option input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+#round-option p { color: var(--muted); margin: 6px 0 0; }
 .members { overflow-y: auto; min-height: 0; }
 .member > span:nth-child(2) { min-width: 0; }
 .operator { flex-shrink: 0; }

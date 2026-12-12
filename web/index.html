@@ -8,8 +8,8 @@
   <title>Ágora Sala de Agentes</title>
   <link rel="icon" href="/agora.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/tokens.css">
-  <link rel="stylesheet" href="/styles.css?v=9">
-  <script type="module" src="/app.js?v=9"></script>
+  <link rel="stylesheet" href="/styles.css?v=10">
+  <script type="module" src="/app.js?v=10"></script>
 </head>
 <body>
   <div class="sign-in" id="sign-in" hidden>
@@ -106,6 +106,10 @@
                   <button id="send" class="button primary" type="submit" disabled>Enviar <span aria-hidden="true">↗</span></button>
                 </div>
                 <p class="notice pause-notice" id="api-warning" role="status" hidden></p>
+                <div id="round-option" hidden>
+                  <label><input type="checkbox" id="team-round" aria-describedby="round-help"> Iniciar una ronda con Muse, Duet y Dot</label>
+                  <p id="round-help">La API pregunta a los tres y recibe una respuesta de cada uno. Cada intercambio se cierra automáticamente. La ronda puede consumir hasta cuatro consultas de API y cuota del equipo.</p>
+                </div>
                 <p class="form-error" id="send-error" role="alert" hidden></p>
               </form>
             </div>
@@ -218,7 +222,7 @@
             <div id="api-review" hidden>
               <p class="review-host" id="api-host"></p>
               <p id="api-disclosure"></p>
-              <p>El agente solo recibe el texto que le dirijas. Su respuesta aparece en el historial compartido. No puede consultar la sala, gestionar encargos ni usar WhatsApp.</p>
+              <p>El agente recibe los mensajes que le dirijas y las respuestas de las rondas que inicies. Sus publicaciones aparecen en el historial compartido. No puede consultar la sala, gestionar encargos ni usar WhatsApp.</p>
             </div>
             <p id="api-error" role="alert" class="notice error-notice" hidden></p>
             <div class="dialog-footer">

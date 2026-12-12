@@ -92,6 +92,13 @@ async function invoke(entry, text, id, dependencies, cancel) {
   const headers = { 'content-type': 'application/json', accept: 'application/json' }
   let payload = { message: text, request_id: id }
   if (protocol !== 'json') payload = { model, messages: [{ role: 'user', content: text }] }
+  const freeRoute = protocol === 'chat' && url === 'https://openrouter.ai/api/v1/chat/completions' &&
+    (model.endsWith(':free') || model === 'openrouter/free')
+  if (freeRoute) {
+    payload.provider = { data_collection: 'deny', max_price: { prompt: 0, completion: 0, request: 0 } }
+    payload.max_tokens = 4096
+    if (model === 'meta/muse-ember-1.1:free') payload.reasoning = { effort: 'low', exclude: true }
+  }
   if (protocol === 'messages') {
     headers['anthropic-version'] = '2023-06-01'
     headers['x-api-key'] = secret
@@ -114,7 +121,7 @@ async function invoke(entry, text, id, dependencies, cancel) {
   if (typeof reply !== 'string' || !reply.trim() || reply.length > 12000 || (secret && reply.includes(secret))) {
     throw error('La respuesta no es válida. Verifica el formato y pide una respuesta de hasta 12 000 caracteres.', 'api_format')
   }
-  return reply.trim()
+  return { text: reply.trim(), zeroCost: freeRoute && data?.usage?.cost === 0 }
 }
 
 export function makeApiWorker(config, store, dependencies) {
@@ -137,10 +144,10 @@ export function makeApiWorker(config, store, dependencies) {
     try {
       const entry = store.external.get(job.agent)
       if (!entry) return { state: 'withdrawn', detail: 'api_removed' }
-      const text = store.messageById(job.messageId).body
-      const reply = config.demo ? 'Prueba local completada. Tu mensaje se quedó en la demostración.' :
+      const text = store.rounds.prompt(job)
+      const result = config.demo ? { text: 'Prueba local completada. Tu mensaje se quedó en la demostración.' } :
         await invoke(entry, text, job.id, dependencies, abort.signal)
-      return { state: 'read', detail: config.demo ? 'demo' : 'api_response', reply }
+      return { state: 'read', detail: config.demo ? 'demo' : result.zeroCost ? 'api_free' : 'api_response', reply: result.text }
     } catch (e) {
       return { state: 'failed', detail: e instanceof Problem ? (e.reason ?? 'api_network') : 'api_network' }
     } finally { running.delete(job.agent) }

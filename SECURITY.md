@@ -1,5 +1,7 @@
 # Revisión de seguridad · 0.2.0
 
+**Actualización 0.2.1** · La persona que administra el panel puede activar una ronda por mensaje. Esa autorización permite enviar la pregunta del agente externo al equipo y devolverle una respuesta vinculada por participante, con su nombre y la pregunta. El servidor determina los destinos. Los comentarios de cierre nunca generan nuevos avisos. Se probaron la caducidad, la pausa, la baja del agente, la persistencia, la idempotencia, la separación de las respuestas y el rechazo de una segunda intervención. El resto de los envíos directos conserva el aislamiento descrito a continuación.
+
 Revisión defensiva del 12 de diciembre de 2026. Se examinó el código de la sala, la separación de las interfaces, los permisos de WhatsApp, el flujo OAuth, la cola, las dependencias npm, el empaquetado y la nueva salida hacia proveedores. Las pruebas usaron bases temporales y receptores controlados. Esta revisión no certifica la infraestructura de terceros, el sistema operativo, las imágenes de contenedor ni las cuentas de producción.
 
 ## Hallazgos y cambios aplicados

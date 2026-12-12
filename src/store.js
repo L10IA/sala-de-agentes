@@ -7,6 +7,7 @@ import { agents, demoWebhookSecret, encryption, parseMessage, Problem, sameSecre
 import { makePairingStore } from './pairing.js'
 import { makeTasks } from './tasks.js'
 import { makeExternalStore } from './external.js'
+import { makeRounds } from './rounds.js'
 
 function databaseKey(dataDir, configuredKey) {
   if (configuredKey) return configuredKey
@@ -132,23 +133,29 @@ export function openStore(config, now = Date.now) {
     return {
       id: row.id, seq: row.seq, author: row.author, createdAt: row.created_ms, replyTo: row.reply_to,
       body: vault.open(`message:${row.id}`, row.body),
-      task: tasks.taskFor(row.id),
+      task: tasks.taskFor(row.id), round: rounds.info(row.id),
       deliveries: db.prepare('SELECT * FROM deliveries WHERE message_id = ? ORDER BY agent').all(row.id).map(viewDelivery),
     }
   }
 
   const external = makeExternalStore({ db, vault, write, audit, now })
+  const rounds = makeRounds({ db, now, external, messageById })
 
   function panelPost(payload) {
     const target = payload?.to?.[0]
     if (typeof target === 'string' && target.startsWith('api-') && external.get(target)) {
-      return post('operador', payload, now(), new Set([target]))
+      return post('operador', payload, now(), new Set([target]), payload.teamRound === true)
     }
+    if (payload?.teamRound) throw new Problem(400, 'Selecciona una sola API para iniciar la ronda.')
     return post('operador', payload)
   }
 
-  function post(author, payload, at = now(), recipients) {
-    const input = parseMessage(payload, author, recipients)
+  function post(author, payload, at = now(), recipients, teamRound = false) {
+    const round = rounds.target(author, payload)
+    const input = round
+      ? parseMessage({ ...payload, to: [round.agent], replyTo: round.question }, author, new Set([round.agent]))
+      : parseMessage(payload, author, recipients)
+    if (teamRound) input.digest = 'team-round:' + input.digest
     const fingerprint = vault.fingerprint('room:' + author, input.digest)
     return write(() => {
       const old = db.prepare('SELECT * FROM messages WHERE author = ? AND request_id = ?').get(author, input.requestId)
@@ -160,6 +167,11 @@ export function openStore(config, now = Date.now) {
         throw new Problem(404, 'No se encontró el mensaje original.')
       }
       insert(author, input, fingerprint, at)
+      if (teamRound) rounds.start(input.id, input.to[0])
+      if (round) {
+        if (paused()) throw new Problem(409, 'La sala está en pausa.')
+        rounds.answer(round, author, input.id)
+      }
       return viewMessage(db.prepare('SELECT * FROM messages WHERE id = ?').get(input.id))
     })
   }
@@ -195,7 +207,7 @@ export function openStore(config, now = Date.now) {
       WHERE d.agent = ? AND d.ack_ms IS NULL AND d.state <> 'withdrawn' ORDER BY m.seq LIMIT ?
     `).all(id, limit).map(row => ({
       deliveryId: row.delivery, id: row.id, author: row.author, createdAt: row.created_ms, replyTo: row.reply_to,
-      task: tasks.taskFor(row.id),
+      task: tasks.taskFor(row.id), round: rounds.info(row.id),
       body: vault.open(`message:${row.id}`, row.body),
     }))
   }
@@ -249,7 +261,7 @@ export function openStore(config, now = Date.now) {
         const message = messageById(row.message_id)
         db.prepare('UPDATE deliveries SET support_open_ms = COALESCE(support_open_ms, ?) WHERE id = ?').run(now(), id)
         return { support: true, author: message.author, body: message.body, createdAt: message.createdAt,
-          ...(message.task ? { task: message.task } : {}) }
+          ...(message.task ? { task: message.task } : {}), ...(message.round ? { round: message.round } : {}) }
       }
       if (!row.support_open_ms) throw new Problem(409, 'Primero lee la entrega de apoyo.')
       const at = now()
@@ -339,8 +351,10 @@ export function openStore(config, now = Date.now) {
           updated_ms = ?, lease_ms = NULL WHERE id = ? AND agent = ? AND attempts = ? AND state = 'sending'
           AND ack_ms IS NULL`).run(outcome.detail, at, at, at, job.id, job.agent, job.attempts)
         if (!result.changes) return false
-        // Replies are text only. They never go through the task parser, MCP, or another agent's queue.
-        insert(job.agent, { id: randomUUID(), body: outcome.reply, to: [], requestId: job.id, replyTo: job.messageId },
+        // Only a panel-authorized root can fan out. All other replies are terminal.
+        const id = randomUUID()
+        const to = rounds.question(job, id, at)
+        insert(job.agent, { id, body: outcome.reply, to, requestId: job.id, replyTo: job.messageId },
           vault.fingerprint('api:' + job.agent, job.id), at)
         audit('read', job.agent, job.id, outcome.detail, at)
         return true
@@ -532,7 +546,7 @@ export function openStore(config, now = Date.now) {
   }
 
   return {
-    changes, post, panelPost, external, history, messageById, inbox, ack, paused, setPaused, claim, finish, retry, checkReceipts, activity, counts, totals, wakeWaiting, tasks,
+    changes, post, panelPost, external, rounds, history, messageById, inbox, ack, paused, setPaused, claim, finish, retry, checkReceipts, activity, counts, totals, wakeWaiting, tasks,
     subscriptions, saveSubscription, removeSubscription, startWhatsApp, finishWhatsApp, pairings, pulseDelivery,
     reserveSupport, supportResult, supportRead, whatsappSettings, requestWhatsApp, pendingWhatsApp, decideWhatsApp,
     demoSecret: config.demo ? demoWebhookSecret(key) : null,

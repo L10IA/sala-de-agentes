@@ -11,7 +11,7 @@ const sendName = 'send-text-message'
 export function makeAutomata(config, store, dependencies = {}) {
   const links = makeLinks(config, store, dependencies)
   const makeClient = dependencies.makeAutomataClient ?? (async entry => {
-    const client = new Client({ name: 'Ágora Sala de Agentes', version: '0.2.0' })
+    const client = new Client({ name: 'Ágora Sala de Agentes', version: '0.2.1' })
     const transport = new StreamableHTTPClientTransport(entry.url, {
       ...(entry.socket ? { fetch: localFetch(entry.socket) } : {}),
       requestInit: { headers: { Authorization: `Bearer ${entry.token}` }, redirect: 'error' },

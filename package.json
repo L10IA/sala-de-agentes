@@ -1,6 +1,6 @@
 {
   "name": "agora-sala-de-agentes",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Sala privada con chat MCP y activación de agentes",

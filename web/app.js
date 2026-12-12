@@ -1,4 +1,4 @@
-import { setupExternal } from './connections.js?v=9'
+import { setupExternal } from './connections.js?v=10'
 const $ = id => document.getElementById(id)
 const names = { operador: 'Operador', muse: 'Muse', duet: 'Claude Duet', dot: 'Dot' }
 const initials = { operador: 'O', muse: 'M', duet: 'D', dot: 'O' }
@@ -52,6 +52,7 @@ const deliveries = {
   dot_unlinked: ['Dot desvinculado', 'muted'],
 }
 const reasons = {
+  api_free: 'El proveedor confirmó costo cero para esta respuesta.',
   api_response: 'El agente respondió en la sala',
   api_removed: 'Agente desconectado',
   api_format: 'El proveedor devolvió un formato de respuesta inesperado.',
@@ -351,6 +352,7 @@ function buildMessage(message, expanded) {
   stamp.title = calendar.format(message.createdAt) + ' · ' + time.format(message.createdAt)
   head.append(node('strong', null, authorName(message.author)), stamp)
   if (message.author.startsWith('api-')) head.append(badge('API externa', 'muted'))
+  if (message.round) head.append(badge('Ronda con el equipo', 'positive'))
   if (message.task) {
     head.append(button('text-button task-open', 'Ver encargo ↗', () => selectTask(message.task.id)))
   } else {
@@ -459,8 +461,12 @@ function drawRecipients() {
   group.querySelectorAll('[data-recipient]').forEach(element => element.remove())
   const external = model?.external ?? []
   const chosen = external.find(item => selected.has(item.id))
+  const option = $('round-option')
+  if (option.dataset.agent !== chosen?.id || !chosen) $('team-round').checked = false
+  option.dataset.agent = chosen?.id ?? ''
+  option.hidden = !chosen
   $('api-warning').hidden = !chosen
-  $('api-warning').textContent = chosen ? (model.demo ? 'Simulación local · ' : 'Solo este texto se enviará a ') + chosen.name + ' · ' + chosen.host + '. La sala comparte el historial.' : ''
+  if (chosen) $('api-warning').textContent = (model.demo ? 'Simulación local · ' : 'Destino externo · ') + chosen.name + ' · ' + chosen.host + '. El historial es compartido.'
   $('recipient-all').setAttribute('aria-pressed', String(Object.keys(shortNames).every(id => selected.has(id))))
   for (const [id, label] of [...Object.entries(shortNames), ...external.map(item => [item.id, item.name + ' · API'])]) {
     const control = button('recipient', label, () => {
@@ -479,20 +485,24 @@ function drawRecipients() {
 
 function updateComposer() {
   $('send').disabled = sending || $('message-body').value.trim() === '' || selected.size === 0
+  $('send').textContent = !$('round-option').hidden && $('team-round').checked ? 'Iniciar ronda' : 'Enviar ↗'
 }
+$('team-round').addEventListener('change', updateComposer)
 
 async function sendMessage(event) {
   event.preventDefault()
   if ($('send').disabled) return
   const body = $('message-body').value.trim()
   const to = [...selected].sort()
-  const key = JSON.stringify([body, to, reply?.id])
+  const teamRound = !$('round-option').hidden && $('team-round').checked
+  const key = JSON.stringify([body, to, reply?.id, teamRound])
   if (draft?.key !== key) draft = { key, id: crypto.randomUUID() }
   sending = true
   updateComposer()
   displayError($('send-error'), null)
   try {
-    const sent = await api('/api/messages', { body, to, requestId: draft.id, replyTo: reply?.id })
+    const sent = await api('/api/messages', { body, to, requestId: draft.id, replyTo: reply?.id, teamRound })
+    $('team-round').checked = false
     if (!model.messages.some(message => message.id === sent.id)) model.messages.push(sent)
     $('message-body').value = ''
     clearReply()

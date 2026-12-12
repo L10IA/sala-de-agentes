@@ -1413,3 +1413,110 @@ test('la demo permite recorrer la vinculación sin aceptar claves ni hacer petic
   assert.equal(requests, 0)
   assert.equal(room.store.history().messages.at(-1).author, agent.id)
 })
+
+test('ronda privada activa señal, evento y apoyo, devuelve tres respuestas a la API y se detiene', async t => {
+  const posts = [], events = [], refs = []
+  const support = { url: 'https://api.anthropic.com/v1/claude_code/routines/trig_demo2222/fire', token: randomBytes(32).toString('hex') }
+  const room = await fixture(t, {
+    live: true, config: { support, pulse: true, tokens: { muse: 'demo1', duet: 'demo2', dot: 'demo3' } },
+    dependencies: {
+      resolveApi, sendApi: async (url, options) => {
+        posts.push(JSON.parse(options.body))
+        const text = posts.length === 2 ? '¿Qué llevarías a un picnic?' : 'Respuesta ' + posts.length
+        return { status: 200, text: JSON.stringify({ choices: [{ message: { content: text } }], usage: { cost: 0 } }) }
+      },
+      async fetch(url, options) {
+        assert.equal(url, support.url)
+        refs.push(JSON.parse(options.body).text)
+        return Response.json({ type: 'routine_fire', claude_code_session_id: 'sample' })
+      },
+      async postDot(url, packet) {
+        const item = JSON.parse(packet.body)
+        if (item.challenge) return { status: 200, text: JSON.stringify({ challenge: item.challenge }) }
+        events.push(item)
+        return { status: 200, text: '' }
+      },
+    },
+  })
+  const admin = await signInPanel(room)
+  assert.ok((await subscribe(room)).payload.result.id)
+  const api = (await connectApi(room, admin, { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta/muse-ember-1.1:free' })).payload
+  assert.deepEqual(posts[0].provider, { data_collection: 'deny', max_price: { prompt: 0, completion: 0, request: 0 } })
+  const item = { to: [api.id], teamRound: true, body: 'Un picnic', requestId: 'primera-ronda' }
+  const root = await panelPost(room, '/api/messages', item, admin)
+  assert.equal(root.response.status, 201)
+  assert.equal((await panelPost(room, '/api/messages', { ...item, teamRound: false }, admin)).response.status, 409)
+  await room.wake.drain()
+  await room.wake.drain()
+  const question = room.store.history().messages.at(-1)
+  assert.equal(question.round.question, question.id)
+  assert.equal(question.deliveries.length, 3)
+  assert.equal(events.length, 1)
+  assert.equal(events[0].data.message_id, question.id)
+  assert.equal(refs.length, 1)
+  const inbox = await call(room, 'muse', 'room_list_inbox', {})
+  assert.ok(inbox.pulse)
+  assert.equal(inbox.messages[0].round.question, question.id)
+  const supportMessage = await call(room, 'duet', 'room_get_message', { message_id: refs[0] })
+  assert.equal(supportMessage.round.question, question.id)
+  const replies = []
+  for (const actor of ['muse','duet','dot']) {
+    const isSupport = actor === 'duet'
+    const args = { body: 'Propongo ' + actor, request_id: isSupport ? 'apoyo-' + refs[0].split('.')[1] : 'idea-' + actor,
+      ...(isSupport ? {} : { reply_to: question.id }) }
+    await call(room, actor, 'room_ack_message', { message_id: isSupport ? refs[0] : question.id })
+    const send = input => call(room, actor, 'room_post_message', input)
+    const first = await send(args)
+    assert.equal(first.replyTo, question.id)
+    assert.deepEqual(first.deliveries.map(d => d.agent), [api.id])
+    assert.equal((await send(args)).id, first.id)
+    assert.equal((await send({ ...args, reply_to: question.id, request_id: 'otro-' + actor })).isError, true)
+    replies.push(first)
+  }
+  await room.wake.drain()
+  await room.wake.drain()
+  assert.equal(posts.length, 5)
+  for (const [i, answer] of replies.entries()) {
+    const prompt = posts[2+i].messages[0].content
+    assert.ok(prompt.includes(answer.body))
+    assert.ok(replies.every(other => other.id === answer.id || !prompt.includes(other.body)))
+    const last = room.store.history().messages.find(m => m.replyTo === answer.id)
+    assert.equal(last.author, api.id)
+    assert.deepEqual(last.deliveries, [])
+    assert.equal(room.store.messageById(answer.id).deliveries[0].detail, 'api_free')
+  }
+  const delivery = room.store.messageById(question.id).deliveries.find(d => d.agent === 'duet')
+  assert.ok(delivery.support.readAt)
+  assert.equal(delivery.readAt, null)
+  assert.equal(events.length, 1)
+  assert.equal(refs.length, 1)
+  assert.equal(room.store.pendingWhatsApp().length, 0)
+})
+
+test('solo una ronda autorizada reenvía respuestas, sobrevive a reinicio y vence o se revoca', async t => {
+  let at = Date.now()
+  const first = await fixture(t, { dependencies: { now: () => at } })
+  const api = (await connectApi(first, { origin: first.panel }, { secret: '' })).payload
+  const root = { requestId: 'r1', body: 'Tema', to: [api.id], teamRound: true }
+  assert.throws(() => first.store.post('operador', root), /destinatario/)
+  first.store.panelPost(root)
+  await first.stop()
+  const room = await first.reopen()
+  const question = async () => {
+    await room.wake.drain()
+    return room.store.history().messages.at(-1)
+  }
+  const original = await question()
+  assert.equal(original.deliveries.length, 3)
+  const respond = msg => call(room, 'dot', 'room_post_message', { body: 'Idea', request_id: 'respuesta-' + msg.id, reply_to: msg.id })
+  room.store.setPaused(true)
+  assert.equal((await respond(original)).isError, true)
+  room.store.setPaused(false)
+  at += 76 * 60000
+  assert.equal((await respond(original)).isError, true)
+  room.store.panelPost({ ...root, requestId: 'r2' })
+  const second = await question()
+  room.store.external.remove(api.id)
+  assert.equal((await respond(second)).isError, true)
+  assert.equal(room.store.history().messages.length, 4)
+})

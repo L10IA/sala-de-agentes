@@ -128,7 +128,7 @@ export function setupExternal({ api, current, refresh, showToast, writeTo, node,
       identity.append(node('span', 'avatar api-avatar', 'API'), label)
       const detail = node('div', 'connector-detail')
       detail.append(node('strong', null, [entry.host, entry.model, formats[entry.protocol][0]].filter(Boolean).join(' · ')),
-        node('p', null, 'Solo recibe mensajes dirigidos a este agente. Sus respuestas son visibles en la sala.'))
+        node('p', null, 'Recibe tus mensajes directos. Si inicias una ronda, también recibe las respuestas del equipo.'))
       const actions = node('div', 'agent-actions')
       actions.append(button('button outline', 'Escribir', () => writeTo(entry.id)), button('text-button', 'Desconectar', () => void remove(entry)))
       row.append(identity, detail, actions)
