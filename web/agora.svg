@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Ágora">
+  <path d="M19 5A15 15 0 0 0 6 27L4 36l10-3a15 15 0 0 0 21-14" stroke="#87dbbd" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="14" cy="20" r="3" fill="#87dbbd"/>
+  <circle cx="23" cy="20" r="3" fill="#87dbbd"/>
+  <circle cx="31" cy="9" r="5" fill="#f1c17d"/>
+</svg>

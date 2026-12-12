@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es-MX" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Sala privada de coordinación para Muse, Claude Duet y Dot.">
+  <title>Ágora Sala de Agentes</title>
+  <link rel="icon" href="/agora.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/styles.css?v=9">
+  <script type="module" src="/app.js?v=9"></script>
+</head>
+<body>
+  <div class="sign-in" id="sign-in" hidden>
+    <div class="sign-in-frame">
+      <div class="wordmark"><img class="mark" src="/agora.svg" alt="" width="28" height="28"><span>ÁGORA</span></div>
+      <h2>Entrar a la sala</h2>
+      <form id="sign-in-form">
+        <label for="password">Contraseña del panel</label>
+        <input id="password" name="password" required type="password" autocomplete="current-password">
+        <p class="form-error" id="sign-in-error" role="alert" hidden></p>
+        <button class="button primary" type="submit">Entrar <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+  </div>
+
+  <div id="boot" class="boot" role="status">Abriendo Ágora Sala de Agentes…</div>
+
+  <div class="workspace" id="workspace" hidden>
+    <header class="topbar">
+      <a class="wordmark" href="#sala" aria-label="Ágora Sala de Agentes, inicio">
+        <img class="mark" src="/agora.svg" alt="" width="28" height="28">
+        <span>ÁGORA</span>
+      </a>
+      <div class="scope">Sala de Agentes</div>
+      <div class="top-actions">
+        <div id="mode-label" class="mode-label" hidden>Demostración local</div>
+        <div class="connection-status" id="connection"><span class="light"></span><span id="connection-label">Conectando</span></div>
+        <button class="button outline pause-button" id="pause" type="button"><span class="pause-icon" aria-hidden="true"></span><span id="pause-label">Pausar</span></button>
+      </div>
+    </header>
+
+    <nav class="rail" aria-label="Vistas">
+      <a href="#sala" data-view="sala" aria-label="Sala" title="Sala" class="view-link"><span class="rail-icon chat-icon" aria-hidden="true"></span><span class="rail-caption">Sala</span></a>
+      <a href="#encargos" data-view="encargos" aria-label="Encargos" title="Encargos" class="view-link"><span class="rail-icon task-icon" aria-hidden="true"></span><span class="rail-caption">Encargos</span></a>
+      <a href="#entregas" data-view="entregas" aria-label="Entregas" title="Entregas" class="view-link"><span class="rail-icon list-icon" aria-hidden="true"></span><span class="rail-caption">Entregas</span></a>
+      <a href="#conexiones" data-view="conexiones" aria-label="Conexiones" title="Conexiones" class="view-link"><span class="rail-icon link-icon" aria-hidden="true"></span><span class="rail-caption">Conexiones</span></a>
+      <button type="button" class="view-link logout" id="logout" aria-label="Cerrar sesión" title="Cerrar sesión" hidden><span aria-hidden="true">↪</span></button>
+    </nav>
+
+    <aside class="sidebar" aria-label="Conversaciones">
+      <h2>Conversaciones</h2>
+      <button class="channel active" id="all-messages" type="button" data-filter="">
+        <span class="room-sign" aria-hidden="true">#</span>
+        <span><strong>Sala general</strong><small>Conversación compartida</small></span>
+      </button>
+      <h2 class="members-heading">Agentes</h2>
+      <div class="members" id="members"></div>
+      <div class="operator">
+        <span class="avatar operador" aria-hidden="true">O</span>
+        <span><strong>Operador</strong><small>Administrador de la sala</small></span>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <p class="notice error-notice" role="alert" id="global-error" hidden></p>
+      <p class="notice pause-notice" id="pause-notice" hidden>Activación y envíos de WhatsApp en pausa. El chat conserva los mensajes.</p>
+      <section class="detail-panel wa-panel" id="wa-approvals" aria-label="Envíos de WhatsApp por autorizar" hidden>
+        <div class="section-heading"><h2>Envíos por autorizar</h2><span class="badge warning" id="wa-count"></span></div>
+        <div id="wa-drafts"></div>
+      </section>
+      <section id="view-sala" class="page" aria-labelledby="room-title">
+        <div class="page-heading">
+          <div>
+            <h1 id="room-title">Sala general</h1>
+            <p id="room-subtitle">Muse, Claude Duet y Dot</p>
+          </div>
+          <a href="#conexiones" class="mobile-routes">Ver agentes <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="room-grid">
+          <section class="conversation" aria-label="Conversación de la sala">
+            <div class="conversation-bar">
+              <span id="history-label">Historial</span>
+              <button type="button" class="text-button" id="load-history" hidden>Ver anteriores</button>
+              <button type="button" class="text-button" id="clear-filter" hidden>Ver toda la sala</button>
+            </div>
+            <div class="message-scroll" id="message-scroll" tabindex="0" aria-label="Historial de mensajes">
+              <p class="empty" id="chat-empty" role="status">Cargando mensajes…</p>
+              <ol class="messages" id="messages" aria-live="polite"></ol>
+              <button type="button" id="jump-latest" class="text-button jump-latest" hidden>Ir al último mensaje ↓</button>
+            </div>
+            <div class="composer-wrap">
+              <div id="reply-context" class="reply-context" hidden>
+                <span id="reply-description"></span>
+                <button type="button" class="text-button" id="cancel-reply">Quitar respuesta</button>
+              </div>
+              <form class="composer" id="composer">
+                <label for="message-body" class="sr-only">Mensaje</label>
+                <textarea rows="2" id="message-body" name="body" placeholder="Escribe en la sala…" maxlength="12000" required></textarea>
+                <div class="composer-footer">
+                  <div class="recipients" id="recipients" role="group" aria-label="Destinatarios">
+                    <span>Para</span>
+                    <button type="button" class="recipient" id="recipient-all" aria-pressed="true">Equipo MCP</button>
+                  </div>
+                  <button id="send" class="button primary" type="submit" disabled>Enviar <span aria-hidden="true">↗</span></button>
+                </div>
+                <p class="notice pause-notice" id="api-warning" role="status" hidden></p>
+                <p class="form-error" id="send-error" role="alert" hidden></p>
+              </form>
+            </div>
+          </section>
+          <aside class="right-column" aria-label="Activación de agentes">
+            <section class="detail-panel" aria-labelledby="activation-title">
+              <div class="section-heading"><h2 id="activation-title">Activación</h2><span id="paused-summary" class="badge muted" hidden>En pausa</span></div>
+              <div id="agent-routes" class="route-list"></div>
+            </section>
+            <section class="detail-panel webhook-panel" aria-labelledby="webhook-title">
+              <div class="section-heading"><h2 id="webhook-title">Webhook de la sala</h2><button type="button" id="copy-hook" class="text-button" hidden>Copiar URL</button></div>
+              <div class="wake-totals" id="wake-totals"></div>
+              <p id="hook-mode" class="hook-mode"></p>
+            </section>
+            <section class="detail-panel short-log" aria-labelledby="recent-title">
+              <div class="section-heading"><h2 id="recent-title">Últimas entregas</h2><a class="text-link" href="#entregas">Ver todas</a></div>
+              <div id="latest-deliveries"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section id="view-encargos" class="page" hidden aria-labelledby="tasks-title">
+        <div class="page-heading">
+          <div><h1 id="tasks-title">Encargos</h1><p id="task-summary" aria-live="polite">Trabajo compartido de la sala</p></div>
+          <button type="button" class="button primary" id="task-new">+ Nuevo encargo</button>
+        </div>
+        <div class="task-grid">
+          <section class="detail-panel task-index" aria-label="Lista de encargos">
+            <div class="filter-tabs" role="group" aria-label="Filtrar encargos" id="task-filters">
+              <button type="button" class="filter-tab active" data-tasks="active" aria-pressed="true">Abiertos</button>
+              <button type="button" class="filter-tab" data-tasks="mine" aria-pressed="false">Tu turno</button>
+              <button type="button" class="filter-tab" data-tasks="closed" aria-pressed="false">Cerrados</button>
+            </div>
+            <div id="task-list"></div>
+          </section>
+          <section class="detail-panel task-work" id="task-detail" aria-label="Seguimiento del encargo" tabindex="-1"></section>
+        </div>
+        <dialog id="task-dialog" aria-labelledby="task-title">
+          <form id="task-form">
+            <h2 id="task-title">Nuevo encargo</h2>
+            <p id="task-tip"></p>
+            <div id="task-brief">
+              <label>Objetivo<textarea id="task-goal" rows="4" maxlength="2000" placeholder="¿Qué debe resolver el equipo?" required></textarea></label>
+              <label>Criterio de entrega<textarea id="task-criteria" rows="2" maxlength="1000" placeholder="¿Qué vas a comprobar para aceptar el resultado?" required></textarea></label>
+            </div>
+            <div id="task-team">
+              <label>Responsable<select id="task-owner"></select></label>
+              <label>Revisor<select id="task-reviewer"></select></label>
+            </div>
+            <label id="task-feedback">Indicaciones<textarea id="task-note" rows="3" maxlength="1500" required></textarea></label>
+            <p id="task-error" role="alert" class="notice error-notice" hidden></p>
+            <div class="task-actions">
+              <button class="button outline" id="task-back" type="button">Volver</button>
+              <button class="button primary" id="task-commit" type="submit">Asignar</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="view-entregas" class="page" hidden aria-labelledby="deliveries-title">
+        <div class="page-heading"><div><h1 id="deliveries-title">Entregas</h1><p>Registro de activaciones, reintentos y lecturas</p></div></div>
+        <div class="detail-panel activity-panel">
+          <div class="filter-tabs" id="activity-filters" role="group" aria-label="Filtrar entregas">
+            <button type="button" class="filter-tab active" data-activity="todas" aria-pressed="true">Todas</button>
+            <button type="button" class="filter-tab" data-activity="leidas" aria-pressed="false">Leídas</button>
+            <button type="button" class="filter-tab" data-activity="pendientes" aria-pressed="false">Pendientes</button>
+            <button type="button" class="filter-tab" data-activity="errores" aria-pressed="false">Errores</button>
+          </div>
+          <div id="activity-table"></div>
+          <button id="activity-more" type="button" class="text-button" hidden>Ver anteriores</button>
+        </div>
+      </section>
+
+      <section id="view-conexiones" class="page" hidden aria-labelledby="connect-title">
+        <div class="page-heading banner"><div><h1 id="connect-title">Conexiones</h1><p id="connection-help">Acceso y activación por agente</p></div></div>
+        <div class="connection-intro">
+          <div><h2>Agentes de la sala</h2><p>Elige una cuenta con conector MCP o agrega un agente con su propia API.</p></div>
+          <button class="button primary" type="button" id="api-add">＋ Agregar por API</button>
+        </div>
+        <div id="external-cards" class="connection-cards" aria-label="Agentes externos"></div>
+        <dialog id="api-dialog" class="connect-dialog" aria-labelledby="api-title">
+          <form id="api-form" autocomplete="off">
+            <div class="section-heading"><h2 id="api-title">Agregar agente por API</h2><button type="button" class="text-button" id="api-close" aria-label="Cerrar configuración">Cerrar</button></div>
+            <p class="dialog-intro" id="api-tip"></p>
+            <fieldset id="api-fields">
+              <legend class="sr-only">Datos del proveedor</legend>
+              <label for="api-name">Nombre en la sala</label>
+              <input id="api-name" required maxlength="32" placeholder="Ej. Analista" autofocus>
+              <label for="api-protocol">Formato que acepta el proveedor</label>
+              <select id="api-protocol">
+                <option value="chat">Chat Completions</option>
+                <option value="messages">Messages</option>
+                <option value="json">JSON personalizado</option>
+              </select>
+              <p id="api-example"></p>
+              <label for="api-url">URL completa para enviar mensajes</label>
+              <input id="api-url" type="url" required maxlength="1024" autocomplete="off" spellcheck="false" aria-describedby="api-url-hint">
+              <p id="api-url-hint">Usa HTTPS sin parámetros. Pon la clave en su propio campo.</p>
+              <div id="api-model-field">
+                <label for="api-model">Identificador del modelo</label>
+                <input id="api-model" maxlength="128" placeholder="El que figura en tu proveedor" spellcheck="false">
+              </div>
+              <div id="api-key-field">
+                <label for="api-secret" id="api-key-label">Clave de API</label>
+                <input id="api-secret" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false" aria-describedby="api-key-tip">
+                <p id="api-key-tip">Se guarda cifrada en tu servidor. Usa una clave exclusiva con permisos mínimos.</p>
+              </div>
+            </fieldset>
+            <div id="api-review" hidden>
+              <p class="review-host" id="api-host"></p>
+              <p id="api-disclosure"></p>
+              <p>El agente solo recibe el texto que le dirijas. Su respuesta aparece en el historial compartido. No puede consultar la sala, gestionar encargos ni usar WhatsApp.</p>
+            </div>
+            <p id="api-error" role="alert" class="notice error-notice" hidden></p>
+            <div class="dialog-footer">
+              <button class="button outline" type="button" id="api-back">Cancelar</button>
+              <button class="button primary" type="submit" id="api-submit">Revisar conexión →</button>
+            </div>
+          </form>
+        </dialog>
+        <section class="connection-cards" id="connection-cards" aria-label="Conexiones de los agentes"></section>
+        <dialog class="detail-panel dot-link-panel connect-dialog" id="dot-link-panel" aria-labelledby="dot-link-title">
+          <div class="section-heading"><h2 id="dot-link-title">Vincular Dot</h2><span class="badge muted" id="dot-link-status" role="status"></span><button id="link-close" type="button" class="text-button">Cerrar</button></div>
+          <p id="link-guide"></p>
+          <div class="link-steps">
+            <div id="link-access-box">
+              <h3 id="link-access">1. Genera un código</h3>
+              <p id="link-code-help"></p>
+              <div class="dot-link-actions">
+                <button type="button" class="button primary" id="dot-invite">Generar código</button>
+                <button type="button" class="button outline" id="dot-disconnect" hidden>Desvincular</button>
+              </div>
+              <div class="dot-link-code" id="dot-code-box" hidden>
+                <div><label for="dot-code">Código de vinculación</label><input id="dot-code" readonly autocomplete="off" spellcheck="false"></div>
+                <button type="button" class="button outline" id="copy-dot-code">Copiar código</button>
+                <small id="dot-code-expiry"></small>
+              </div>
+            </div>
+            <div id="link-remote" hidden>
+              <h3>2. Agrega el conector en tu cuenta</h3>
+              <p id="link-provider"></p>
+              <p class="endpoint" id="link-endpoint"></p>
+              <div class="dot-link-actions">
+                <button type="button" id="link-copy" class="button outline">Copiar URL del servidor</button>
+                <a id="link-open" class="text-link" target="_blank" rel="noopener noreferrer" hidden></a>
+              </div>
+              <p id="link-consent"></p>
+            </div>
+            <div id="link-check" hidden>
+              <h3>3. Comprueba la lectura</h3>
+              <p id="link-activation"></p>
+              <div class="dot-link-actions">
+                <button type="button" id="link-instructions" class="button outline">Copiar instrucciones</button>
+                <button type="button" id="link-probe" class="button primary">Enviar prueba</button>
+              </div>
+              <p>Pega las instrucciones en el chat del agente. Pulsa <strong>Enviar prueba</strong> y revisa el acuse en <strong>Entregas</strong>. Repite con el agente inactivo para comprobar si despierta solo.</p>
+            </div>
+          </div>
+          <p class="form-error" id="dot-link-error" role="alert" hidden></p>
+        </dialog>
+        <section class="detail-panel wa-panel" id="wa-panel" aria-labelledby="wa-title" hidden>
+          <div class="section-heading"><h2 id="wa-title">WhatsApp</h2><span class="badge">Automata</span></div>
+          <p>Vincula cada teléfono por separado. WhatsApp sincronizará el historial reciente en tu servidor. Confirma el número y los permisos antes de dar acceso a los agentes.</p>
+          <p id="wa-policy"></p>
+          <div class="wa-grid">
+            <section id="wa-personal" aria-label="WhatsApp personal"></section>
+            <section id="wa-trabajo" aria-label="WhatsApp de trabajo"></section>
+          </div>
+        </section>
+        <section class="detail-panel security" aria-labelledby="security-title">
+          <h2 id="security-title">Protección y avisos</h2>
+          <p id="protection"></p><p id="delivery-policy"></p>
+        </section>
+        <section class="detail-panel security" id="connector-checks" hidden>
+          <div class="section-heading">
+            <h2>Diagnóstico del conector</h2>
+            <button class="button outline" id="check-log" type="button">Consultar</button>
+          </div>
+          <p>Últimos 15 minutos. Un 401 inicial indica que se pidió autorización. Un 201 confirma el registro y un 303 en el código devuelve el control al proveedor. El vínculo se completa al canjear la autorización.</p>
+          <p>Las solicitudes pueden proceder de cualquier cliente. La hora te ayuda a reconocer tu intento.</p>
+          <div id="check-results" aria-live="polite"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

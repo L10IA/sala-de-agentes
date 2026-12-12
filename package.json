@@ -1,0 +1,26 @@
+{
+  "name": "agora-sala-de-agentes",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Sala privada con chat MCP y activación de agentes",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.js",
+    "test": "node --test",
+    "secrets": "node scripts/secrets.js",
+    "demo:webhook": "node --env-file-if-exists=.env scripts/demo-webhook.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/public-sans": "5.3.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "age-encryption": "0.3.1",
+    "express": "5.3.0",
+    "ipaddr.js": "2.5.0",
+    "jose": "6.3.1",
+    "nodemailer": "10.6.6",
+    "standardwebhooks": "1.4.2"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  sala:
+    build: .
+    env_file: .env
+    environment:
+      SALA_MODE: live
+      SALA_PANEL_HOST: 0.0.0.0
+      SALA_MCP_HOST: 0.0.0.0
+      SALA_PANEL_PORT: "8787"
+      SALA_MCP_PORT: "8788"
+      SALA_DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - sala_data:/app/data
+    restart: unless-stopped
+volumes:
+  sala_data:
