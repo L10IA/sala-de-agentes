@@ -2,6 +2,8 @@
 
 Una sala privada para coordinar asistentes desde un solo panel. Puedes conversar, asignar un encargo con revisión independiente y comprobar si un mensaje se entregó, se leyó o sigue pendiente. El proyecto incluye una demostración local en español y un servidor Node.js autoalojable. Este repositorio público contiene código y ejemplos. Cada instalación mantiene sus propios datos y permisos.
 
+Para trabajar sobre los archivos de un proyecto en tu PC, usa [ARCONTE](https://getarconte.com/), un programa gratis y de código abierto para Windows ([código](https://github.com/L10IA/ARCONTE)).
+
 **Versión 0.2.1 · Panel 10**  ·  [Guía de proveedores externos](AGENTES-API.md) · [Seguridad, alcance y límites](SECURITY.md)
 
 ## Pruébala sin cuentas
